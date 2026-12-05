@@ -1,0 +1,28 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release
+      - run: cargo build --release --features clipboard
+      - name: input feature (experimental)
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libevdev-dev libxi-dev pkg-config; fi
+          cargo build --release --features full
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tbridge-${{ matrix.os }}
+          path: |
+            target/release/tbridge
+            target/release/tbridge.exe
+          if-no-files-found: ignore

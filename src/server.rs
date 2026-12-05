@@ -385,7 +385,18 @@ impl Session {
         };
         tracing::info!(%program, "exec");
         tx.send(&Msg::Ok).await?;
-        let mut stdin = child.stdin.take();
+        let mut stdin_tx: Option<mpsc::UnboundedSender<Vec<u8>>> = None;
+        if let Some(mut si) = child.stdin.take() {
+            let (itx, mut irx) = mpsc::unbounded_channel::<Vec<u8>>();
+            stdin_tx = Some(itx);
+            tokio::spawn(async move {
+                while let Some(d) = irx.recv().await {
+                    if si.write_all(&d).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
         let mut so = child.stdout.take().unwrap();
         let mut se = child.stderr.take().unwrap();
         let (mut so_open, mut se_open) = (true, true);
@@ -401,8 +412,8 @@ impl Session {
                     Ok(n) => tx.send(&Msg::ExecOut { stderr: true, data: b2[..n].to_vec() }).await?,
                 },
                 m = pump.recv() => match m {
-                    Some(Ok(Msg::ExecStdin(d))) => { if let Some(s) = stdin.as_mut() { let _ = s.write_all(&d).await; } }
-                    Some(Ok(Msg::ExecStdinEof)) => { stdin = None; }
+                    Some(Ok(Msg::ExecStdin(d))) => { if let Some(s) = stdin_tx.as_ref() { let _ = s.send(d); } }
+                    Some(Ok(Msg::ExecStdinEof)) => { stdin_tx = None; }
                     Some(Ok(_)) => {}
                     _ => { let _ = child.kill().await; return Ok(()); }
                 },
@@ -436,28 +447,44 @@ fn build_command(program: &str, args: &[String], shell: bool) -> Command {
 }
 
 /// Bidirectional TCP <-> framed-tunnel copy with proper half-close.
+/// The two directions run independently: a write that blocks in one direction (peer not reading)
+/// must never stop us from reading in the other, otherwise both ends can deadlock once the socket
+/// buffers fill (smaller buffers on Windows hit this much sooner than Linux loopback).
 pub async fn duplex(tcp: TcpStream, mut pump: mpsc::Receiver<Result<Msg>>, mut tx: Tx) -> Result<()> {
     let (mut tr, mut tw) = tcp.into_split();
-    let mut buf = vec![0u8; 256 * 1024];
-    let (mut local_done, mut remote_done) = (false, false);
-    while !(local_done && remote_done) {
-        tokio::select! {
-            r = tr.read(&mut buf), if !local_done => {
-                let n = r.unwrap_or(0);
-                if n == 0 {
-                    local_done = true;
-                    tx.send(&Msg::Eof).await?;
-                } else {
-                    tx.send(&Msg::Data(buf[..n].to_vec())).await?;
-                }
+    // local socket -> peer
+    let mut up = Box::pin(async move {
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            let n = tr.read(&mut buf).await.unwrap_or(0);
+            if n == 0 {
+                tx.send(&Msg::Eof).await?;
+                return Ok::<(), anyhow::Error>(());
             }
-            m = pump.recv(), if !remote_done => match m {
-                Some(Ok(Msg::Data(d))) => { if tw.write_all(&d).await.is_err() { break; } }
-                Some(Ok(Msg::Eof)) => { remote_done = true; let _ = tw.shutdown().await; }
-                Some(Ok(_)) => {}
-                _ => break,
-            },
+            tx.send(&Msg::Data(buf[..n].to_vec())).await?;
         }
+    });
+    // peer -> local socket. Returns true when the peer finished gracefully (Eof).
+    let mut down = Box::pin(async move {
+        loop {
+            match pump.recv().await {
+                Some(Ok(Msg::Data(d))) => {
+                    if tw.write_all(&d).await.is_err() {
+                        return false;
+                    }
+                }
+                Some(Ok(Msg::Eof)) => {
+                    let _ = tw.shutdown().await;
+                    return true;
+                }
+                Some(Ok(_)) => {}
+                _ => return false,
+            }
+        }
+    });
+    tokio::select! {
+        r = &mut up => { r?; down.await; }
+        graceful = &mut down => { if graceful { up.await?; } }
     }
     Ok(())
 }

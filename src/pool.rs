@@ -94,7 +94,7 @@ pub fn node_info(id: &str, services: &Services, pool: &MemPool) -> NodeInfo {
         cpu_cores: sys.cpus().len() as u32,
         ram_total: sys.total_memory(),
         ram_available: sys.available_memory(),
-        gpus: detect_gpus(),
+        gpus: gpus_cached(),
         services: services.clone(),
         pool_capacity: pool.cap,
         pool_used: pool.used,
@@ -104,6 +104,40 @@ pub fn node_info(id: &str, services: &Services, pool: &MemPool) -> NodeInfo {
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(cmd).args(args).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// GPU enumeration can be slow (PowerShell / system_profiler on a busy machine), so it runs on a
+/// background thread, is cached for a minute, and never blocks an Info request for more than ~2 s.
+fn gpus_cached() -> Vec<GpuInfo> {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    type Cache = (Option<Instant>, Vec<GpuInfo>, bool);
+    static C: OnceLock<Mutex<Cache>> = OnceLock::new();
+    let c = C.get_or_init(|| Mutex::new((None, vec![], false)));
+    let (fresh, cached, busy) = {
+        let g = c.lock().unwrap();
+        (g.0.map(|t| t.elapsed() < Duration::from_secs(60)).unwrap_or(false), g.1.clone(), g.2)
+    };
+    if fresh {
+        return cached;
+    }
+    if !busy {
+        c.lock().unwrap().2 = true;
+        std::thread::spawn(move || {
+            let v = detect_gpus();
+            let mut g = C.get().unwrap().lock().unwrap();
+            *g = (Some(Instant::now()), v, false);
+        });
+    }
+    let end = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(50));
+        let g = c.lock().unwrap();
+        if g.0.is_some() && !g.2 {
+            return g.1.clone();
+        }
+    }
+    cached
 }
 
 /// Best-effort GPU enumeration without linking any GPU API.

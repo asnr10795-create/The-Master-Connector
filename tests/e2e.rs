@@ -191,12 +191,12 @@ async fn exec_and_forward_and_ram() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut s = tokio::net::TcpStream::connect(("127.0.0.1", lport)).await.unwrap();
-    let payload = pseudo(3 << 20, 9);
+    let payload = pseudo(96 << 20, 9);
     let p2 = payload.clone();
     let (mut r, mut w) = s.split();
     let wr = async { w.write_all(&p2).await.unwrap(); w.shutdown().await.unwrap(); };
     let rd = async { let mut got = vec![]; r.read_to_end(&mut got).await.unwrap(); got };
-    let (_, got) = tokio::join!(wr, rd);
+    let (_, got) = tokio::time::timeout(std::time::Duration::from_secs(40), async { tokio::join!(wr, rd) }).await.expect("tunnel deadlocked");
     assert_eq!(got, payload);
 
     // forwarding to a non-allowed target is refused

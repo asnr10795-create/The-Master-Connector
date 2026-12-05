@@ -1,0 +1,93 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: build both architectures
+        run: |
+          cargo build --release --features app,clipboard --target aarch64-apple-darwin
+          cargo build --release --features app,clipboard --target x86_64-apple-darwin
+      - name: universal .app
+        run: |
+          set -e
+          A=target/aarch64-apple-darwin/release
+          X=target/x86_64-apple-darwin/release
+          APP=dist/tbridge.app
+          mkdir -p $APP/Contents/MacOS dist/cli
+          lipo -create $A/tbridge-app $X/tbridge-app -output $APP/Contents/MacOS/tbridge-app
+          lipo -create $A/tbridge $X/tbridge -output dist/cli/tbridge
+          cat > $APP/Contents/Info.plist <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>tbridge</string>
+            <key>CFBundleDisplayName</key><string>tbridge</string>
+            <key>CFBundleIdentifier</key><string>io.github.tbridge</string>
+            <key>CFBundleExecutable</key><string>tbridge-app</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>0.1.0</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSLocalNetworkUsageDescription</key><string>tbridge connects to your other computers over the cable or LAN.</string>
+          </dict></plist>
+          PL
+          lipo -info $APP/Contents/MacOS/tbridge-app
+          codesign --force --deep --sign - $APP
+          ditto -c -k --keepParent $APP tbridge-macos-universal.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: tbridge-macos-universal, path: tbridge-macos-universal.zip }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --features app,clipboard
+      - name: zip (x64 build; also runs on Windows 11 ARM64 via emulation)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\release\tbridge-app.exe dist\
+          Copy-Item target\release\tbridge.exe dist\
+          Compress-Archive -Path dist\* -DestinationPath tbridge-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: tbridge-windows-x64, path: tbridge-windows-x64.zip }
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, name: linux-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev pkg-config
+      - run: cargo build --release --features app,clipboard
+      - run: |
+          mkdir dist && cp target/release/tbridge-app target/release/tbridge dist/
+          tar -C dist -czf tbridge-${{ matrix.name }}.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with: { name: "tbridge-${{ matrix.name }}", path: "tbridge-${{ matrix.name }}.tar.gz" }
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with: { files: out/* }

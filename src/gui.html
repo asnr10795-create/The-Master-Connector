@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tbridge</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--panel2:#f0f2f5;--line:#e1e5ea;--text:#1b2430;--dim:#6a7685;--accent:#0f8b8d;--accent-fg:#fff;--ok:#1f9d55;--warn:#c27c0e;--bad:#d64545;--sel:#dff3f3;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#12161b;--panel:#1a2027;--panel2:#222a33;--line:#2d3742;--text:#e6eaf0;--dim:#8a97a6;--accent:#35b6b8;--accent-fg:#06222a;--ok:#3ec97c;--warn:#e0a437;--bad:#f06a6a;--sel:#1d3a3f}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#app{height:100vh;display:grid;grid-template-columns:290px 1fr;grid-template-rows:52px 1fr auto}
+header{grid-column:1/3;display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;margin-right:18px}
+nav button{background:none;border:0;padding:8px 12px;border-radius:8px;color:var(--dim);cursor:pointer;font:inherit}
+nav button.on{background:var(--sel);color:var(--text);font-weight:600}
+.spacer{flex:1}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px}
+main{overflow:auto;padding:16px 20px}
+#jobs{grid-column:1/3;background:var(--panel);border-top:1px solid var(--line);max-height:27vh;display:flex;flex-direction:column}
+#jobs .hd{display:flex;align-items:center;gap:10px;padding:6px 14px;cursor:pointer;user-select:none;font-weight:600}
+#jobs .bd{overflow:auto;padding:0 14px 10px}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer}
+button:hover{background:var(--panel2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+button.sm{padding:3px 8px;font-size:12px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+h2{margin:0 0 4px;font-size:20px}
+h3{margin:18px 0 8px;font-size:14px;color:var(--dim);font-weight:600}
+.dim{color:var(--dim)}
+.mono{font-family:var(--mono)}
+.row-flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.peer{display:flex;gap:10px;padding:10px;border-radius:10px;cursor:pointer;border:1px solid transparent;align-items:flex-start}
+.peer:hover{background:var(--panel2)}
+.peer.on{background:var(--sel);border-color:var(--accent)}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--dim);flex:none}
+.dot.ok{background:var(--ok)}.dot.err{background:var(--bad)}.dot.loading{background:var(--warn)}
+.peer .t{font-weight:600}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--line);color:var(--dim);margin:2px 4px 0 0}
+.chip.tb5{background:#7b3ff2;border-color:#7b3ff2;color:#fff}
+.chip.tb4{background:#0f8b8d;border-color:#0f8b8d;color:#fff}
+.chip.usb2{background:#c27c0e;border-color:#c27c0e;color:#fff}
+.chip.on{color:var(--ok);border-color:var(--ok)}
+.chip.off{text-decoration:line-through;opacity:.6}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:16px 0 14px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--dim)}
+.tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.panes{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-width:0;height:min(52vh,460px)}
+.pane .bar{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);align-items:center}
+.pane .bar input{flex:1}
+.pane .list{overflow:auto;flex:1}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font-weight:600;color:var(--dim);font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:5px 10px;border-bottom:1px solid var(--line)}
+tr.f{cursor:default;user-select:none}
+tr.f:hover{background:var(--panel2)}
+tr.f.sel{background:var(--sel)}
+td.n{max-width:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.s,td.m{white-space:nowrap;color:var(--dim);font-size:12px}
+.mid{display:flex;flex-direction:column;justify-content:center;gap:8px}
+.mid button{white-space:nowrap}
+pre.out{background:#0d1117;color:#d6e2ee;border-radius:10px;padding:12px;margin:10px 0 0;min-height:140px;max-height:46vh;overflow:auto;font:12.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all}
+.bar-p{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:4px}
+.bar-p>i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.job{padding:8px 0;border-top:1px solid var(--line)}
+.job:first-child{border-top:0}
+.job .st{font-size:12px;padding:1px 8px;border-radius:99px}
+.st.run{background:var(--warn);color:#fff}.st.ok{background:var(--ok);color:#fff}.st.fail{background:var(--bad);color:#fff}
+.banner{background:#fff4d6;color:#6b4a00;border:1px solid #f0d58a;border-radius:10px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center}
+@media(prefers-color-scheme:dark){.banner{background:#3a3115;color:#f0d58a;border-color:#5a4a1d}}
+.err{color:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}
+.kv div:nth-child(odd){color:var(--dim)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.speed{margin:8px 0}
+.speed .lbl{display:flex;justify-content:space-between;font-size:13px}
+.speed .track{height:14px;background:var(--panel2);border-radius:7px;overflow:hidden;margin-top:3px}
+.speed .track i{display:block;height:100%;background:var(--accent);border-radius:7px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);padding:20px;max-width:560px;width:92vw}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-size:17px}
+.field{display:grid;gap:4px;margin:10px 0}
+.field label{font-size:12px;color:var(--dim)}
+.badge-ok{color:var(--ok)}.badge-no{color:var(--dim)}
+.picked{background:var(--sel)!important}
+@media(max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:52px auto 1fr auto}aside{grid-column:1;max-height:200px}.panes{grid-template-columns:1fr}.mid{flex-direction:row}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="9" width="8" height="8" rx="2" style="color:var(--accent)"/><rect x="16" y="9" width="8" height="8" rx="2" style="color:var(--accent)"/><path d="M10 13h6" style="color:var(--accent)"/></svg>tbridge</div>
+    <nav id="nav"></nav>
+    <div class="spacer"></div>
+    <span id="selfinfo" class="dim"></span>
+    <button id="keybtn"></button>
+  </header>
+  <aside id="side"></aside>
+  <main id="main"></main>
+  <section id="jobs"><div class="hd" id="jobhd"></div><div class="bd" id="jobbd"></div></section>
+</div>
+<dialog id="dlg"></dialog>
+<dialog id="msg"></dialog>
+<script>
+const T = "__TOKEN__";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function api(path, body) {
+  const r = await fetch('/api/' + path, {method: body === undefined ? 'GET' : 'POST', headers: {'X-Token': T, 'Content-Type': 'application/json'}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json().catch(() => ({error: '回應格式錯誤'}));
+  if (!r.ok) { if (j.need_key) { S.keySet = false; renderHeader(); renderMain(); openKey(); } throw new Error(j.error || r.statusText); }
+  return j;
+}
+function fmtBytes(n) { if (!n) return '0 B'; const u = ['B','KiB','MiB','GiB','TiB']; let i = 0, v = n; while (v >= 1024 && i < 4) { v /= 1024; i++; } return (i ? v.toFixed(v >= 100 ? 0 : 1) : v) + ' ' + u[i]; }
+function fmtTime(m) { if (!m) return ''; const d = new Date(m * 1000), p = x => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function fmtMbps(m) { return m >= 1000 ? (m / 1000).toFixed(2) + ' Gbit/s' : m.toFixed(0) + ' Mbit/s'; }
+const LINKS = {auto: '自動偵測', tb5: 'Thunderbolt 5', tb4: 'Thunderbolt 4 / USB4', usb2: 'USB 2.0', lan: '其他（乙太網路等）'};
+const SERVICES = [['files', '檔案'], ['exec', '遠端指令'], ['forward', '連接埠轉送'], ['clipboard', '剪貼簿'], ['input', '鍵鼠']];
+
+const S = {
+  keySet: false, self: {}, view: 'machine', tab: 'files', sel: null,
+  peers: [], st: {},
+  local: {path: '', parent: null, sep: '/', entries: [], sel: new Set(), hidden: false, err: ''},
+  remote: {path: '', entries: [], sel: new Set(), err: '', loading: false},
+  sync: {mode: 'push', local: '', remote: '', del: false, watch: 0},
+  exec: {cmd: '', shell: true, cwd: '', job: null},
+  bench: {job: null, ram: null},
+  pool: {os: '', arch: '', host: '', gpu: false, ram: 0, cmd: '', sel: {}, preview: null, job: null},
+  jobs: [], jobOpen: {}, jobLogs: {}, drawer: true, net: null, found: null, memInfo: null, srv: null, keySaved: false,
+};
+const peer = a => S.peers.find(p => p.addr === a);
+const cur = () => peer(S.sel);
+const lopts = () => ({addr: S.sel, link: cur()?.link || ''});
+
+// ---------------------------------------------------------------- in-page message boxes
+// (embedded webviews such as macOS WKWebView silently ignore alert/confirm/prompt, so we draw our own)
+function uiDialog(html, setup) {
+  return new Promise(res => {
+    const d = $('#msg'); d.innerHTML = html; d.returnValue = '';
+    d.onclose = () => res(d.returnValue);
+    setup && setup(d); d.showModal();
+  });
+}
+const BTNS = (cancel) => `<div class="row-flex" style="justify-content:flex-end;margin-top:16px">${cancel ? '<button id="mno">取消</button>' : ''}<button class="primary" id="mok">確定</button></div>`;
+function uiAlert(m) { return uiDialog(`<div style="white-space:pre-wrap;word-break:break-word">${esc(m)}</div>${BTNS(false)}`, d => { d.querySelector('#mok').onclick = () => d.close('ok'); d.querySelector('#mok').focus(); }); }
+function uiConfirm(m) { return uiDialog(`<div style="white-space:pre-wrap">${esc(m)}</div>${BTNS(true)}`, d => { d.querySelector('#mok').onclick = () => d.close('yes'); d.querySelector('#mno').onclick = () => d.close('no'); }).then(v => v === 'yes'); }
+function uiPrompt(m, def) { return uiDialog(`<div>${esc(m)}</div><input id="min" style="width:100%;margin-top:10px" value="${esc(def || '')}">${BTNS(true)}`, d => { const f = () => d.close('ok:' + d.querySelector('#min').value); d.querySelector('#mok').onclick = f; d.querySelector('#mno').onclick = () => d.close('no'); d.querySelector('#min').onkeydown = e => { if (e.key === 'Enter') { f(); } }; setTimeout(() => d.querySelector('#min').focus(), 30); }).then(v => v.startsWith('ok:') ? v.slice(3) : null); }
+
+// ---------------------------------------------------------------- dialogs
+function dialog(html, onOpen) { const d = $('#dlg'); d.innerHTML = html; d.showModal(); onOpen && onOpen(d); return d; }
+function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); }
+
+function openKey() {
+  // never rebuild the form while it is open (a background request failing with need_key used to wipe what you typed)
+  if ($('#dlg').open && $('#kk')) { $('#kk').focus(); return; }
+  dialog(`<h2>配對金鑰</h2><p class="dim">兩台機器要使用同一組金鑰（至少 8 個字元）。預設只存在記憶體；勾選下方「記住」才會存到硬碟。</p>
+    <div class="field"><label>配對金鑰</label><div class="row-flex"><input id="kk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="輸入金鑰（至少 8 個字元）" style="flex:1"><button type="button" id="kshow">顯示</button></div></div>
+    <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="krem" ${S.keySaved ? 'checked' : ''} style="margin-top:4px"><span>記住這組金鑰，下次開啟時自動帶入<br><span class="dim" style="font-size:12px">會以純文字存在你的使用者資料夾（<span class="mono">.tbridge/key</span>），僅限你的帳號讀取。共用電腦請不要勾選。</span></span></label>
+    <div id="kerr" class="err"></div>
+    <div class="row-flex" style="justify-content:flex-end;margin-top:12px"><button onclick="closeDlg()">稍後</button><button class="primary" id="kok">確定</button></div>`, d => {
+    const go = async () => { try { await api('key', {key: $('#kk').value, remember: $('#krem').checked}); S.keySet = true; S.keySaved = $('#krem').checked; closeDlg(); loadServe(); renderHeader(); renderMain(); S.peers.forEach(p => refreshPeer(p.addr)); } catch (e) { $('#kerr').textContent = e.message; } };
+    $('#kok').onclick = go; $('#kk').onkeydown = e => { if (e.key === 'Enter') { go(); } }; $('#kshow').onclick = () => { const k = $('#kk'); k.type = k.type === 'password' ? 'text' : 'password'; $('#kshow').textContent = k.type === 'password' ? '顯示' : '隱藏'; k.focus(); }; $('#kk').focus(); setTimeout(() => $('#kk') && $('#kk').focus(), 150);
+  });
+}
+
+function openAdd(prefill) {
+  prefill = prefill || {};
+  dialog(`<h2>新增機器</h2><p class="dim">輸入對方的 IP（或主機名稱）。對方需先執行 <span class="mono">tbridge serve</span>，預設埠 7420。</p>
+    <div class="field"><label>位址</label><input id="aa" placeholder="例如 10.77.0.2 或 10.77.0.2:7420" value="${esc(prefill.addr || '')}"></div>
+    <div class="field"><label>名稱（選填）</label><input id="an" value="${esc(prefill.name || '')}"></div>
+    <div class="field"><label>連線類型</label><select id="al">${Object.entries(LINKS).map(([k, v]) => `<option value="${k === 'auto' ? '' : k}">${v}</option>`).join('')}</select></div>
+    <div id="aerr" class="err"></div>
+    <div class="row-flex" style="justify-content:flex-end;margin-top:12px"><button onclick="closeDlg()">取消</button><button class="primary" id="aok">加入</button></div>`, d => {
+    $('#aa').focus();
+    $('#aok').onclick = () => {
+      const addr = $('#aa').value.trim();
+      if (!addr) { $('#aerr').textContent = '請輸入位址'; return; }
+      if (peer(addr)) { $('#aerr').textContent = '這台機器已在清單中'; return; }
+      S.peers.push({addr, name: $('#an').value.trim(), link: $('#al').value});
+      savePeers(); closeDlg(); renderSide(); selectPeer(addr); refreshPeer(addr);
+    };
+  });
+}
+
+function pickFolder(startPath, cb) {
+  let path = startPath || S.local.path || '', hidden = false;
+  const d = dialog(`<h2>選擇本機資料夾</h2><div class="row-flex"><button id="pup">上層</button><input id="ppath" style="flex:1"><button id="pgo">前往</button></div>
+    <div class="card" style="padding:0;margin-top:10px;height:300px;overflow:auto"><table id="plist"></table></div><div id="perr" class="err"></div>
+    <div class="row-flex" style="justify-content:flex-end;margin-top:12px"><button onclick="closeDlg()">取消</button><button class="primary" id="pok">選這個資料夾</button></div>`);
+  let parent = null;
+  const load = async p => {
+    try {
+      const r = await api('lls?path=' + encodeURIComponent(p) + '&hidden=' + hidden);
+      path = r.path; parent = r.parent; $('#ppath').value = path === '::drives' ? '' : path; $('#perr').textContent = '';
+      $('#plist').innerHTML = r.entries.filter(e => e.is_dir).map(e => `<tr class="f" data-n="${esc(e.name)}"><td class="n">📁 ${esc(e.name)}</td></tr>`).join('') || '<tr><td class="dim">（沒有子資料夾）</td></tr>';
+      d.querySelectorAll('#plist tr.f').forEach(tr => tr.ondblclick = () => load(path === '::drives' ? tr.dataset.n : path.replace(/[\\/]+$/, '') + r.sep + tr.dataset.n));
+    } catch (e) { $('#perr').textContent = e.message; }
+  };
+  $('#pup').onclick = () => parent != null && load(parent);
+  $('#pgo').onclick = () => load($('#ppath').value);
+  $('#ppath').onkeydown = e => { if (e.key === 'Enter') { load($('#ppath').value); } };
+  $('#pok').onclick = () => { if (path && path !== '::drives') { closeDlg(); cb(path); } };
+  load(path);
+}
+
+// ---------------------------------------------------------------- peers
+async function savePeers() { try { await api('peers', S.peers.map(p => ({addr: p.addr, name: p.name || '', link: p.link || ''}))); } catch (e) {} }
+
+async function refreshPeer(addr) {
+  const p = peer(addr); if (!p) return;
+  S.st[addr] = {...(S.st[addr] || {}), status: 'loading'}; renderSide();
+  try {
+    const r = await api('info', {addr, link: p.link || ''});
+    S.st[addr] = {status: 'ok', ...r};
+  } catch (e) { S.st[addr] = {status: 'err', error: e.message}; }
+  renderSide(); if (S.sel === addr && S.view === 'machine') renderMain(); if (S.view === 'pool') renderMain();
+}
+
+function selectPeer(addr) {
+  S.sel = addr; S.view = 'machine'; S.remote = {path: '', entries: [], sel: new Set(), err: '', loading: false}; S.memInfo = null;
+  S.exec.job = null; S.bench.job = null; S.bench.ram = null;
+  renderNav(); renderSide(); renderMain();
+  if (S.tab === 'files') loadRemote('');
+}
+
+// ---------------------------------------------------------------- render: chrome
+function renderHeader() {
+  const k = $('#keybtn'); k.textContent = S.keySet ? '🔒 金鑰已設定' : '⚠ 設定配對金鑰'; k.className = S.keySet ? '' : 'primary'; k.onclick = openKey;
+  $('#selfinfo').textContent = S.self.hostname ? `本機：${S.self.hostname}（${S.self.os} ${S.self.arch}）　服務：${S.srv && S.srv.running ? '● 執行中 ' + S.srv.port : '○ 未啟動'}` : '';
+}
+function renderNav() {
+  $('#nav').innerHTML = [['machine', '機器'], ['serve', '本機服務'], ['pool', '算力池'], ['net', '本機網路']].map(([k, v]) => `<button class="${S.view === k ? 'on' : ''}" data-v="${k}">${v}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => { S.view = b.dataset.v; renderNav(); renderSide(); renderMain(); if (S.view === 'net') loadNet(); if (S.view === 'serve') loadServe(); });
+}
+function dotClass(a) { return (S.st[a] || {}).status || 'loading'; }
+function renderSide() {
+  const items = S.peers.map(p => {
+    const s = S.st[p.addr] || {}, i = s.info;
+    const lk = s.link_key && s.link_key !== 'lan' ? `<span class="chip ${esc(s.link_key)}">${esc(s.link)}</span>` : (s.link ? `<span class="chip">${esc(s.link)}</span>` : '');
+    return `<div class="peer ${S.sel === p.addr && S.view === 'machine' ? 'on' : ''}" data-a="${esc(p.addr)}"><span class="dot ${dotClass(p.addr)}"></span><div style="min-width:0"><div class="t">${esc(i?.hostname || p.name || p.addr)}</div><div class="dim" style="font-size:12px">${esc(p.addr)}${i ? ' · ' + esc(i.os + ' ' + i.arch) : ''}</div>${lk}${s.status === 'err' ? `<div class="err" style="font-size:12px">${esc(s.error)}</div>` : ''}</div></div>`;
+  }).join('');
+  $('#side').innerHTML = `<div class="row-flex" style="margin-bottom:10px"><b style="flex:1">機器</b><button class="sm" id="bdisc">探索</button><button class="sm primary" id="badd">＋ 新增</button></div>${items || '<div class="dim">尚未加入機器。按「探索」找出線上的機器，或手動「新增」。</div>'}`;
+  $('#badd').onclick = () => openAdd(); $('#bdisc').onclick = () => { S.view = 'net'; renderNav(); renderSide(); renderMain(); loadNet(true); };
+  $('#side').querySelectorAll('.peer').forEach(e => e.onclick = () => selectPeer(e.dataset.a));
+}
+
+function renderMain() {
+  const m = $('#main');
+  const banner = S.keySet ? '' : `<div class="banner">⚠ 還沒有設定配對金鑰，無法連線到其他機器。<button class="primary" onclick="openKey()">立即設定</button></div>`;
+  if (S.view === 'net') return renderNet(m, banner);
+  if (S.view === 'serve') return renderServe(m, banner);
+  if (S.view === 'pool') return renderPool(m, banner);
+  const p = cur();
+  if (!p) { m.innerHTML = banner + `<div class="card"><h2>歡迎使用 tbridge</h2><p class="dim">把兩台機器用 Thunderbolt 5、Thunderbolt 4 或 USB 2.0 線接起來，在每台機器開啟 tbridge 並啟動服務，就能在這裡傳檔、同步、執行指令、借用記憶體與算力。</p><ol><li>設定配對金鑰（兩邊相同）</li><li>在「本機服務」啟動服務，讓其他機器可以連到這台</li><li>在左側「探索」或「新增」要連線的機器</li><li>選一台機器開始使用</li></ol></div>`; return; }
+  const s = S.st[p.addr] || {}, i = s.info;
+  let head = `<div class="row-flex"><h2 style="flex:1">${esc(i?.hostname || p.name || p.addr)} <span class="dim" style="font-size:14px;font-weight:400">${esc(p.addr)}</span></h2><button id="bdiag">連線診斷</button><button id="brefresh">重新整理</button><button class="danger" id="bremove">移除</button></div>`;
+  if (s.status === 'err') head += `<div class="card err" style="margin-top:8px">無法連線：${esc(s.error)}<div style="margin-top:8px"><button class="primary" onclick="runDiag('${esc(p.addr)}')">執行連線診斷</button></div><div class="dim" style="margin-top:6px">請確認：對方已執行 <span class="mono">tbridge serve</span>、線已接好且網路介面有 IP、兩邊金鑰相同。</div></div>`;
+  else if (i) {
+    const gpu = i.gpus.length ? i.gpus.map(g => `${esc(g.name)}（${g.unified_memory ? '共用記憶體' : g.vram_total ? fmtBytes(g.vram_total) : '?'}）`).join('、') : '無';
+    head += `<div class="card" style="margin-top:8px"><div class="grid2"><div class="kv"><div>系統</div><div>${esc(i.os)} · ${esc(i.arch)}</div><div>處理器</div><div>${i.cpu_cores} 核心　${esc(i.cpu_brand)}</div><div>記憶體</div><div>可用 ${fmtBytes(i.ram_available)} / ${fmtBytes(i.ram_total)}</div><div>顯示卡</div><div>${gpu}</div></div>
+      <div class="kv"><div>連線</div><div><span class="chip ${esc(s.link_key)}">${esc(s.link)}</span> <select id="lsel" class="sm">${Object.entries(LINKS).map(([k, v]) => `<option value="${k === 'auto' ? '' : k}" ${((p.link || '') === (k === 'auto' ? '' : k)) ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div>延遲</div><div>${(s.rtt_us || 0).toFixed(0)} µs　${s.encrypted ? '🔒 已加密' : '⚠ 未加密'}</div><div>傳輸設定</div><div>${s.streams} 條平行連線 · 區塊 ${fmtBytes(s.chunk)} · 壓縮${s.compress ? '開' : '關'}</div><div>服務</div><div>${SERVICES.map(([k, n]) => `<span class="chip ${i.services[k] ? 'on' : 'off'}">${n}</span>`).join('')}</div></div></div></div>`;
+  }
+  const tabs = [['files', '檔案'], ['sync', '同步'], ['exec', '執行指令'], ['mem', '遠端記憶體'], ['speed', '速度測試']];
+  m.innerHTML = banner + head + `<div class="tabs">${tabs.map(([k, v]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabbody"></div>`;
+  $('#brefresh') && ($('#brefresh').onclick = () => refreshPeer(p.addr));
+  $('#bdiag') && ($('#bdiag').onclick = () => runDiag(p.addr));
+  $('#bremove') && ($('#bremove').onclick = async () => { if (await uiConfirm('從清單移除這台機器？（不會影響對方）')) { S.peers = S.peers.filter(x => x.addr !== p.addr); S.sel = null; savePeers(); renderSide(); renderMain(); } });
+  $('#lsel') && ($('#lsel').onchange = e => { p.link = e.target.value; savePeers(); refreshPeer(p.addr); });
+  m.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.t; renderMain(); });
+  ({files: tabFiles, sync: tabSync, exec: tabExec, mem: tabMem, speed: tabSpeed})[S.tab]();
+}
+
+async function runDiag(addr) {
+  const d = dialog(`<h2>連線診斷</h2><p class="dim">${esc(addr)}</p><div id="dgb" class="dim">檢查中…</div><div class="row-flex" style="justify-content:flex-end;margin-top:12px"><button onclick="closeDlg()">關閉</button></div>`);
+  try {
+    const st = await api('diagnose', {addr, link: peer(addr)?.link || ''});
+    $('#dgb').innerHTML = st.map(x => `<div style="margin:8px 0"><b>${x.ok ? '✅' : '❌'} ${esc(x.name)}</b><div class="${x.ok ? 'dim' : 'err'}" style="white-space:pre-wrap;word-break:break-word">${esc(x.detail)}</div></div>`).join('');
+  } catch (e) { $('#dgb').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+// ---------------------------------------------------------------- tab: files
+function paneTable(side) {
+  const P = S[side];
+  const rows = P.entries.map(e => `<tr class="f ${P.sel.has(e.name) ? 'sel' : ''}" data-side="${side}" data-n="${esc(e.name)}" data-d="${e.is_dir ? 1 : 0}"><td class="n">${e.is_dir ? '📁' : '📄'} ${esc(e.name)}</td><td class="s">${e.is_dir ? '' : fmtBytes(e.size)}</td><td class="m">${fmtTime(e.mtime)}</td></tr>`).join('');
+  return `<table><thead><tr><th>名稱</th><th>大小</th><th>修改時間</th></tr></thead><tbody>${rows || `<tr><td colspan="3" class="dim">（空的）</td></tr>`}</tbody></table>`;
+}
+function renderPane(side) {
+  const el = $('#list-' + side); if (!el) return;
+  const P = S[side];
+  el.innerHTML = P.err ? `<div class="err" style="padding:10px">${esc(P.err)}</div>` : (P.loading ? '<div class="dim" style="padding:10px">載入中…</div>' : paneTable(side));
+  const pi = $('#path-' + side); if (pi && document.activeElement !== pi) pi.value = side === 'remote' ? '/' + P.path : (P.path === '::drives' ? '' : P.path);
+  el.querySelectorAll('tr.f').forEach(tr => {
+    tr.onclick = ev => { const n = tr.dataset.n; if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) { const had = P.sel.has(n) && P.sel.size === 1; P.sel.clear(); if (!had) P.sel.add(n); } else { P.sel.has(n) ? P.sel.delete(n) : P.sel.add(n); } renderPane(side); };
+    tr.ondblclick = () => { if (tr.dataset.d === '1') (side === 'local' ? loadLocal(side === 'local' && S.local.path === '::drives' ? tr.dataset.n : joinL(S.local.path, tr.dataset.n)) : loadRemote(joinR(S.remote.path, tr.dataset.n))); };
+  });
+}
+const joinL = (p, n) => p.replace(/[\\/]+$/, '') + S.local.sep + n;
+const joinR = (p, n) => p ? p + '/' + n : n;
+const parentR = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+
+async function loadLocal(path) {
+  try { const r = await api('lls?path=' + encodeURIComponent(path || '') + '&hidden=' + S.local.hidden); Object.assign(S.local, {path: r.path, parent: r.parent, sep: r.sep, entries: r.entries, err: ''}); S.local.sel.clear(); } catch (e) { S.local.err = e.message; }
+  renderPane('local');
+}
+async function loadRemote(path) {
+  if (!S.sel) return;
+  S.remote.loading = true; S.remote.err = ''; renderPane('remote');
+  try { const r = await api('rls', {...lopts(), path}); Object.assign(S.remote, {path, entries: r.entries}); S.remote.sel.clear(); } catch (e) { S.remote.err = e.message; }
+  S.remote.loading = false; renderPane('remote');
+}
+
+function tabFiles() {
+  $('#tabbody').innerHTML = `<div class="panes">
+    <div class="pane"><div class="bar"><b>本機</b><button class="sm" id="lup">上層</button><input id="path-local" class="mono"><button class="sm" id="lref">⟳</button><label class="dim" style="white-space:nowrap"><input type="checkbox" id="lhid" ${S.local.hidden ? 'checked' : ''}> 隱藏檔</label></div><div class="list" id="list-local"></div></div>
+    <div class="mid"><button class="primary" id="up">上傳 →</button><button class="primary" id="down">← 下載</button></div>
+    <div class="pane"><div class="bar"><b>對方</b><button class="sm" id="rup">上層</button><input id="path-remote" class="mono"><button class="sm" id="rref">⟳</button><button class="sm" id="rmk">新資料夾</button><button class="sm danger" id="rrm">刪除</button></div><div class="list" id="list-remote"></div></div></div>
+    <p class="dim" style="margin-top:8px">點一下選取，Ctrl／⌘／Shift 多選，連點兩下進入資料夾。資料夾會連同內容一起傳；已存在且相同的區塊不會重傳，中斷後可續傳。</p>`;
+  $('#lup').onclick = () => S.local.parent != null && loadLocal(S.local.parent);
+  $('#lref').onclick = () => loadLocal(S.local.path);
+  $('#lhid').onchange = e => { S.local.hidden = e.target.checked; loadLocal(S.local.path); };
+  $('#path-local').onkeydown = e => { if (e.key === 'Enter') { loadLocal(e.target.value); } };
+  $('#rup').onclick = () => loadRemote(parentR(S.remote.path));
+  $('#rref').onclick = () => loadRemote(S.remote.path);
+  $('#path-remote').onkeydown = e => { if (e.key === 'Enter') { loadRemote(e.target.value.replace(/^\/+/, '').replace(/\/+$/, '')); } };
+  $('#rmk').onclick = async () => { const n = await uiPrompt('新資料夾名稱'); if (!n) return; try { await api('rmkdir', {...lopts(), path: joinR(S.remote.path, n)}); loadRemote(S.remote.path); } catch (e) { uiAlert(e.message); } };
+  $('#rrm').onclick = async () => { const names = [...S.remote.sel]; if (!names.length) return uiAlert('請先在右邊選取要刪除的項目'); if (!(await uiConfirm(`確定刪除對方機器上的 ${names.length} 個項目？此動作無法復原。`))) return; try { for (const n of names) await api('rrm', {...lopts(), path: joinR(S.remote.path, n)}); } catch (e) { uiAlert(e.message); } loadRemote(S.remote.path); };
+  $('#up').onclick = async () => { const names = [...S.local.sel]; if (!names.length) return uiAlert('請先在左邊選取要上傳的檔案或資料夾'); for (const n of names) await startJob('put', {...lopts(), local: joinL(S.local.path, n), remote: S.remote.path}, () => loadRemote(S.remote.path)); };
+  $('#down').onclick = async () => { const names = [...S.remote.sel]; if (!names.length) return uiAlert('請先在右邊選取要下載的檔案或資料夾'); if (S.local.path === '::drives') return uiAlert('請先在左邊進入要存放的資料夾'); for (const n of names) await startJob('get', {...lopts(), remote: joinR(S.remote.path, n), local: S.local.path}, () => loadLocal(S.local.path)); };
+  renderPane('local'); renderPane('remote');
+  if (!S.local.entries.length && !S.local.err) loadLocal(S.local.path || '');
+  if (!S.remote.entries.length && !S.remote.err && !S.remote.loading && S.keySet) loadRemote(S.remote.path);
+}
+
+// ---------------------------------------------------------------- tab: sync
+function tabSync() {
+  const f = S.sync;
+  $('#tabbody').innerHTML = `<div class="card"><div class="field"><label>本機資料夾</label><div class="row-flex"><input id="sl" class="mono" style="flex:1" value="${esc(f.local)}" placeholder="例如 /Users/me/project"><button id="sbrowse">選擇…</button></div></div>
+    <div class="field"><label>對方的資料夾（相對於對方 <span class="mono">--root</span> 共享目錄；不存在會自動建立）</label><input id="sr" class="mono" value="${esc(f.remote)}" placeholder="例如 project"></div>
+    <div class="field"><label>方向</label><div class="row-flex">${[['push', '本機 → 對方'], ['pull', '對方 → 本機'], ['two-way', '雙向（較新的覆蓋較舊的）']].map(([k, v]) => `<label><input type="radio" name="sm" value="${k}" ${f.mode === k ? 'checked' : ''}> ${v}</label>`).join('')}</div></div>
+    <div class="row-flex"><label><input type="checkbox" id="sdel" ${f.del ? 'checked' : ''}> 鏡像：刪除目的地多出來的檔案（僅單向）</label><label>每 <input id="sw" type="number" min="0" style="width:70px" value="${f.watch}"> 秒自動再同步（0＝只做一次）</label></div>
+    <div id="sdelwarn" class="err" style="margin-top:6px;display:none">⚠ 鏡像模式會刪除目的地上來源沒有的檔案，建議先按「預覽」。</div>
+    <div class="row-flex" style="margin-top:14px"><button id="sprev">預覽（不會變更任何檔案）</button><button class="primary" id="sgo">開始同步</button></div></div>
+    <p class="dim">進度與結果顯示在下方「工作」區。雙向模式不會傳遞刪除；兩邊都改過同一檔案時，以修改時間較新者為準。</p>`;
+  const read = () => { f.local = $('#sl').value.trim(); f.remote = $('#sr').value.trim().replace(/^\/+|\/+$/g, ''); f.mode = document.querySelector('input[name=sm]:checked').value; f.del = $('#sdel').checked && f.mode !== 'two-way'; f.watch = Math.max(0, parseInt($('#sw').value) || 0); $('#sdelwarn').style.display = f.del ? 'block' : 'none'; };
+  $('#tabbody').querySelectorAll('input').forEach(i => i.onchange = read); read();
+  $('#sbrowse').onclick = () => pickFolder(f.local, p => { f.local = p; $('#sl').value = p; });
+  const run = async dry => { read(); if (!f.local) return uiAlert('請輸入本機資料夾'); if (!f.remote && f.mode !== 'push') { if (!(await uiConfirm('對方資料夾留空代表整個共享目錄，確定？'))) return; } startJob('sync', {...lopts(), local: f.local, remote: f.remote, mode: f.mode, delete: f.del, dry_run: dry, watch: dry ? 0 : f.watch}); };
+  $('#sprev').onclick = () => run(true);
+  $('#sgo').onclick = async () => { read(); if (f.del && !(await uiConfirm('鏡像模式會刪除目的地多出來的檔案。確定開始？'))) return; run(false); };
+}
+
+// ---------------------------------------------------------------- tab: exec
+function tabExec() {
+  const f = S.exec, i = (S.st[S.sel] || {}).info;
+  const noexec = i && !i.services.exec;
+  $('#tabbody').innerHTML = `${noexec ? '<div class="banner">對方沒有開啟遠端指令。請在對方用 <span class="mono">tbridge serve --allow-exec</span> 重新啟動。</div>' : ''}
+    <div class="card"><div class="field"><label>要在對方機器上執行的指令</label><div class="row-flex"><input id="ec" class="mono" style="flex:1" value="${esc(f.cmd)}" placeholder="例如 uname -a　或　nvidia-smi"><button class="primary" id="erun">執行</button></div></div>
+    <div class="row-flex"><label><input type="checkbox" id="esh" ${f.shell ? 'checked' : ''}> 透過對方的 shell 執行（可使用管線、&&、環境變數）</label><label class="dim">工作目錄 <input id="ecw" class="mono" style="width:180px" value="${esc(f.cwd)}" placeholder="（對方共享目錄）"></label></div>
+    <p class="dim" style="margin:8px 0 0">指令以啟動 <span class="mono">tbridge serve</span> 的使用者權限執行。對方是哪個系統，就要用該系統的指令（例如 Windows 用 <span class="mono">dir</span>，Linux／macOS 用 <span class="mono">ls</span>）。</p></div>
+    <pre class="out" id="eout">（尚未執行）</pre>`;
+  const run = async () => { f.cmd = $('#ec').value; f.shell = $('#esh').checked; f.cwd = $('#ecw').value.trim(); if (!f.cmd.trim()) return; $('#eout').textContent = ''; f.job = await startJob('exec', {...lopts(), command: f.cmd, shell: f.shell, cwd: f.cwd}, null, true); pollOne(f.job, 'eout'); };
+  $('#erun').onclick = run; $('#ec').onkeydown = e => { if (e.key === 'Enter') { run(); } };
+  if (f.job) pollOne(f.job, 'eout');
+}
+
+// ---------------------------------------------------------------- tab: mem
+async function loadMem() { try { S.memInfo = await api('mem', lopts()); } catch (e) { S.memInfo = {error: e.message}; } if (S.tab === 'mem') drawMem(); }
+function drawMem() {
+  const m = S.memInfo, el = $('#membody'); if (!el) return;
+  if (!m) { el.innerHTML = '<div class="dim">載入中…</div>'; return; }
+  if (m.error) { el.innerHTML = `<div class="err">${esc(m.error)}</div>`; return; }
+  const pct = m.capacity ? Math.min(100, m.used * 100 / m.capacity) : 0;
+  el.innerHTML = m.capacity ? `<div class="speed"><div class="lbl"><span>已使用 ${fmtBytes(m.used)}</span><span>共捐出 ${fmtBytes(m.capacity)}</span></div><div class="bar-p"><i style="width:${pct}%"></i></div></div>
+    <table style="margin-top:10px"><thead><tr><th>區塊</th><th>大小</th><th>類型</th><th></th></tr></thead><tbody>${m.blocks.map(b => `<tr><td>#${b.id}</td><td>${fmtBytes(b.size)}</td><td>${b.persist ? '持續' : '連線期間'}</td><td><button class="sm danger" data-free="${b.id}">釋放</button></td></tr>`).join('') || '<tr><td colspan="4" class="dim">目前沒有任何區塊</td></tr>'}</tbody></table>`
+    : '<div class="banner">對方沒有捐出記憶體。請在對方用 <span class="mono">tbridge serve --ram-pool 8G</span> 啟動。</div>';
+  el.querySelectorAll('[data-free]').forEach(b => b.onclick = async () => { try { await api('memfree', {...lopts(), id: +b.dataset.free}); } catch (e) { uiAlert(e.message); } loadMem(); });
+}
+function tabMem() {
+  $('#tabbody').innerHTML = `<div class="card"><div class="row-flex"><b style="flex:1">對方捐出的記憶體池</b><button id="mref">重新整理</button><select id="msz"><option>128M</option><option selected>256M</option><option>1G</option></select><button class="primary" id="mbench">量測遠端記憶體速度</button></div><div id="membody" style="margin-top:10px"></div></div>
+    <div id="mresult"></div><p class="dim">TB／USB 是網路而不是記憶體匯流排：遠端記憶體適合當容量層（放冷資料、大型暫存），速度遠低於本機記憶體，無法與 GPU 顯示記憶體合併成同一塊位址空間。</p>`;
+  $('#mref').onclick = loadMem;
+  $('#mbench').onclick = async () => { S.bench.ram = await startJob('rambench', {...lopts(), size: $('#msz').value}, null, true); $('#mresult').innerHTML = '<div class="dim" style="margin-top:12px">測試中…</div>'; pollOne(S.bench.ram, null, 'mresult'); };
+  drawMem(); loadMem(); if (S.bench.ram) pollOne(S.bench.ram, null, 'mresult');
+}
+
+// ---------------------------------------------------------------- tab: speed
+function drawBench(el, r, labels) {
+  if (!r) return;
+  const max = Math.max(r.up_mbps, r.down_mbps, 1);
+  const bar = (l, v) => `<div class="speed"><div class="lbl"><span>${l}</span><b>${fmtMbps(v)}　<span class="dim">（約 ${(v / 8).toFixed(0)} MB/s）</span></b></div><div class="track"><i style="width:${Math.max(2, v * 100 / max)}%"></i></div></div>`;
+  el.innerHTML = `<div class="card" style="margin-top:12px">${r.rtt_us ? `<div>延遲　<b>${r.rtt_us.toFixed(0)} µs</b></div>` : ''}${bar(labels[0], r.up_mbps)}${bar(labels[1], r.down_mbps)}</div>`;
+}
+function tabSpeed() {
+  $('#tabbody').innerHTML = `<div class="card"><div class="row-flex"><b style="flex:1">量測這條線的實際傳輸速度</b><select id="bsz"><option>128M</option><option selected>256M</option><option>1G</option></select><button class="primary" id="bgo">開始測試</button></div>
+    <p class="dim" style="margin:8px 0 0">使用不可壓縮的資料，依目前的連線類型用多條連線同時傳輸。結果是 IP 層的實際吞吐量，通常低於線材的標稱值（TB5 80 Gbit/s、TB4 40 Gbit/s、USB 2.0 480 Mbit/s）。</p></div><div id="bresult"></div><pre class="out" id="bout" style="min-height:60px;display:none"></pre>`;
+  $('#bgo').onclick = async () => { S.bench.job = await startJob('bench', {...lopts(), size: $('#bsz').value}, null, true); $('#bresult').innerHTML = '<div class="dim" style="margin-top:12px">測試中…</div>'; pollOne(S.bench.job, 'bout', 'bresult'); };
+  if (S.bench.job) pollOne(S.bench.job, 'bout', 'bresult');
+}
+
+// ---------------------------------------------------------------- view: serve
+async function loadServe() { try { S.srv = await api('server'); } catch (e) { S.srv = {error: e.message}; } renderHeader(); if (S.view === 'serve') renderMain(); }
+function renderServe(m, banner) {
+  const v = S.srv;
+  if (!v) { m.innerHTML = banner + '<div class="dim">載入中…</div>'; loadServe(); return; }
+  if (v.error) { m.innerHTML = banner + `<div class="err">${esc(v.error)}</div>`; return; }
+  const s = v.settings;
+  m.innerHTML = banner + `<h2>本機服務</h2><p class="dim">啟動後，其他機器可以用同一組金鑰連到這台機器（傳檔、同步、執行指令…）。如果只是要連到別台機器，不用啟動服務，直接在「機器」新增對方位址即可。</p>
+    <div class="card"><div class="row-flex"><span class="dot ${v.running ? 'ok' : ''}" style="margin:0"></span><b style="flex:1">${v.running ? '服務執行中（埠 ' + v.port + '）' : '服務未啟動'}</b>${v.running ? '<button id="vstop">停止</button>' : ''}</div>
+    ${v.running ? `<h3>其他機器請連這些位址</h3>${v.addrs.map(a => `<div class="row-flex" style="padding:3px 0"><span class="mono">${esc(a.ip)}:${v.port}</span><span class="chip ${esc(a.link_key)}">${esc(a.link)}</span><span class="dim">${esc(a.name)}</span><button class="sm" data-copy="${esc(a.ip)}:${v.port}">複製</button></div>`).join('') || '<div class="dim">沒有可用的網路位址</div>'}` : ''}</div>
+    <div class="card" style="margin-top:12px"><div class="field"><label>分享的資料夾（對方只能存取這個資料夾內的檔案）</label><div class="row-flex"><input id="vroot" class="mono" style="flex:1" value="${esc(s.root)}"><button id="vbrowse">選擇…</button></div></div>
+    <div class="row-flex"><label>埠 <input id="vport" type="number" min="1" max="65535" style="width:90px" value="${s.port}"></label><label>捐出記憶體 <input id="vram" type="number" min="0" step="0.5" style="width:80px" value="${s.ram_gb}"> GB</label></div>
+    <div style="margin-top:8px"><label><input type="checkbox" id="vexec" ${s.allow_exec ? 'checked' : ''}> 允許對方在這台機器執行指令</label><div id="vexecwarn" class="err" style="font-size:12px;display:${s.allow_exec ? 'block' : 'none'}">⚠ 知道金鑰的人可以用你的帳號權限執行任何指令，只在信任對方時開啟。</div></div>
+    <div style="margin-top:6px"><label><input type="checkbox" id="vauto" ${s.autostart ? 'checked' : ''}> 開啟程式時自動啟動服務</label></div>
+    <div class="row-flex" style="margin-top:14px"><button class="primary" id="vgo">${v.running ? '套用並重新啟動' : '啟動服務'}</button></div><div id="verr" class="err" style="margin-top:8px"></div>
+    <p class="dim" style="margin:10px 0 0">第一次啟動時，系統防火牆可能會詢問，請允許「私人網路」。</p></div>
+    <h3>配對金鑰</h3><div class="card"><div class="row-flex"><span>${v.key_set ? '🔒 已設定' : '⚠ 尚未設定'}　<span class="dim">${S.keySaved ? '已儲存在這台電腦，下次自動帶入' : '只存在這次執行的記憶體'}</span></span><span class="spacer"></span><button id="vkey">${v.key_set ? '更換金鑰' : '設定金鑰'}</button>${S.keySaved ? '<button class="danger" id="vforget">忘記已儲存的金鑰</button>' : ''}</div><p class="dim" style="margin:8px 0 0">兩台機器要使用同一組金鑰。</p></div>`;
+  const read = () => ({root: $('#vroot').value.trim(), port: parseInt($('#vport').value) || 7420, ram_gb: parseFloat($('#vram').value) || 0, allow_exec: $('#vexec').checked, autostart: $('#vauto').checked});
+  $('#vexec').onchange = e => { $('#vexecwarn').style.display = e.target.checked ? 'block' : 'none'; };
+  $('#vauto').onchange = async () => { try { await api('server/save', read()); } catch (e) {} };
+  $('#vbrowse').onclick = () => pickFolder($('#vroot').value, p => { $('#vroot').value = p; });
+  $('#vgo').onclick = async () => { if (!S.keySet) { openKey(); return; } $('#verr').textContent = ''; try { S.srv = await api('server/start', read()); renderHeader(); renderMain(); } catch (e) { $('#verr').textContent = e.message; } };
+  $('#vstop') && ($('#vstop').onclick = async () => { try { S.srv = await api('server/stop', {}); } catch (e) { uiAlert(e.message); } renderHeader(); renderMain(); });
+  $('#vkey').onclick = openKey;
+  $('#vforget') && ($('#vforget').onclick = async () => { await api('key/forget', {}); S.keySaved = false; renderMain(); });
+  m.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy); b.textContent = '已複製'; setTimeout(() => b.textContent = '複製', 1200); });
+}
+
+// ---------------------------------------------------------------- view: pool
+function renderPool(m, banner) {
+  const f = S.pool;
+  S.peers.forEach(p => { if (!(p.addr in f.sel)) f.sel[p.addr] = true; });
+  m.innerHTML = banner + `<h2>算力池</h2><p class="dim">在多台機器中挑一台執行指令。可以限定作業系統、CPU 架構、主機名稱、是否需要 GPU、最低可用記憶體。被選到的機器必須有對應系統與架構可執行的程式。</p>
+    <div class="grid2"><div class="card"><h3 style="margin-top:0">候選機器</h3>${S.peers.map(p => { const i = (S.st[p.addr] || {}).info; return `<label style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" data-pp="${esc(p.addr)}" ${f.sel[p.addr] ? 'checked' : ''}> <span>${esc(i?.hostname || p.name || p.addr)} <span class="dim">${esc(p.addr)}${i ? ' · ' + esc(i.os + ' ' + i.arch) : ''}</span></span></label>`; }).join('') || '<div class="dim">請先在左側加入機器</div>'}</div>
+    <div class="card"><h3 style="margin-top:0">條件</h3><div class="row-flex"><label>系統 <select id="po"><option value="">不限</option>${['linux', 'macos', 'windows'].map(x => `<option ${f.os === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label>架構 <select id="pa"><option value="">不限</option>${['x86_64', 'aarch64'].map(x => `<option ${f.arch === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div class="row-flex" style="margin-top:8px"><label>主機名稱 <input id="ph" style="width:150px" value="${esc(f.host)}" placeholder="不限"></label><label>最低可用記憶體 <input id="pr" type="number" min="0" style="width:70px" value="${f.ram}"> GB</label><label><input type="checkbox" id="pg" ${f.gpu ? 'checked' : ''}> 需要 GPU</label></div></div></div>
+    <div class="card" style="margin-top:12px"><div class="field"><label>要執行的指令（透過對方 shell；對方需開啟 --allow-exec）</label><input id="pc" class="mono" value="${esc(f.cmd)}" placeholder="例如 python train.py"></div><div class="row-flex"><button id="ppre">預覽會選到哪一台</button><button class="primary" id="prun">挑選並執行</button></div></div>
+    <div id="ppreview"></div><pre class="out" id="pout" style="display:none"></pre>`;
+  const read = () => { m.querySelectorAll('[data-pp]').forEach(c => f.sel[c.dataset.pp] = c.checked); f.os = $('#po').value; f.arch = $('#pa').value; f.host = $('#ph').value.trim(); f.ram = parseFloat($('#pr').value) || 0; f.gpu = $('#pg').checked; f.cmd = $('#pc').value; };
+  const body = () => { read(); return {peers: S.peers.filter(p => f.sel[p.addr]).map(p => ({addr: p.addr, link: p.link || ''})), need_gpu: f.gpu, min_ram_gb: f.ram, os: f.os, arch: f.arch, host: f.host, command: f.cmd}; };
+  $('#ppre').onclick = async () => { const b = body(); if (!b.peers.length) return uiAlert('請至少勾選一台機器'); $('#ppreview').innerHTML = '<div class="dim" style="margin-top:10px">查詢中…</div>'; try { f.preview = await api('pool/preview', b); } catch (e) { $('#ppreview').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; } drawPreview(); };
+  $('#prun').onclick = async () => { const b = body(); if (!b.peers.length) return uiAlert('請至少勾選一台機器'); if (!b.command.trim()) return uiAlert('請輸入指令'); $('#pout').style.display = 'block'; $('#pout').textContent = ''; f.job = await startJob('pool/run', b, null, true); pollOne(f.job, 'pout'); };
+  drawPreview(); if (f.job) { $('#pout').style.display = 'block'; pollOne(f.job, 'pout'); }
+}
+function drawPreview() {
+  const p = S.pool.preview, el = $('#ppreview'); if (!el || !p) return;
+  el.innerHTML = `<table class="card" style="margin-top:10px;padding:0"><thead><tr><th>機器</th><th>系統</th><th>可用記憶體</th><th>GPU</th><th>結果</th></tr></thead><tbody>${p.map(r => { const i = r.info; return `<tr class="${r.chosen ? 'picked' : ''}"><td>${esc(i?.hostname || r.addr)} <span class="dim">${esc(r.addr)}</span></td><td>${i ? esc(i.os + ' ' + i.arch) : ''}</td><td>${i ? fmtBytes(i.ram_available) : ''}</td><td>${i ? (i.gpus.length ? esc(i.gpus.map(g => g.name).join('、')) : '無') : ''}</td><td>${r.error ? `<span class="err">${esc(r.error)}</span>` : r.chosen ? '<b class="badge-ok">✔ 會選這台</b>' : r.eligible ? '符合' : '<span class="badge-no">不符合</span>'}</td></tr>`; }).join('')}</tbody></table>`;
+}
+
+// ---------------------------------------------------------------- view: net
+async function loadNet(discover) {
+  try { S.net = await api('net'); } catch (e) { S.net = {error: e.message}; }
+  if (S.view === 'net') renderMain();
+  if (discover) {
+    S.found = 'loading'; if (S.view === 'net') renderMain();
+    try { S.found = await api('discover'); } catch (e) { S.found = {error: e.message}; }
+    if (S.view === 'net') renderMain();
+  }
+}
+function renderNet(m, banner) {
+  const n = S.net, fd = S.found;
+  m.innerHTML = banner + `<h2>本機網路與探索</h2><p class="dim">Thunderbolt／USB4 接上後會出現一張虛擬網卡（Linux 為 <span class="mono">thunderbolt0</span>，macOS 為「Thunderbolt 橋接器」，Windows 為「Thunderbolt Networking」）。兩邊要設在同一個網段才能互通。</p>
+    <div class="card"><div class="row-flex"><b style="flex:1">這台機器的網路介面</b><button id="nref">重新整理</button></div>
+    ${!n ? '<div class="dim">載入中…</div>' : n.error ? `<div class="err">${esc(n.error)}</div>` : `<table style="margin-top:8px"><thead><tr><th>介面</th><th>位址</th><th>偵測到的連線類型</th><th>速度</th><th>備註</th></tr></thead><tbody>${n.map(i => `<tr><td>${esc(i.name)}</td><td class="mono">${esc(i.ip)}</td><td><span class="chip ${esc(i.link_key)}">${esc(i.link)}</span></td><td>${i.speed_mbps ? fmtMbps(i.speed_mbps) : '?'}</td><td class="dim">${esc(i.note)}</td></tr>`).join('') || '<tr><td colspan="5" class="dim">沒有任何 IPv4 介面</td></tr>'}</tbody></table>`}
+    <p class="dim" style="margin-bottom:0">需要設定 IP？在終端機執行 <span class="mono">tbridge net setup &lt;介面&gt; 10.77.0.1/24 --apply</span>（需系統管理員權限），另一台用 .2。USB 2.0 需使用主機對主機橋接線，不可用一般 A 對 A 線。</p></div>
+    <div class="card" style="margin-top:12px"><div class="row-flex"><b style="flex:1">探索線上的 tbridge 機器</b><button class="primary" id="ndisc">掃描</button></div>
+    ${fd === 'loading' ? '<div class="dim" style="margin-top:8px">掃描中…</div>' : !fd ? '<div class="dim" style="margin-top:8px">按「掃描」在所有已接上的連線上尋找正在執行 <span class="mono">tbridge serve</span> 的機器。</div>' : fd.error ? `<div class="err">${esc(fd.error)}</div>` : `<table style="margin-top:8px"><tbody>${fd.map(f => `<tr><td>${esc(f.hostname)}</td><td class="mono">${esc(f.ip)}:${f.port}</td><td class="dim">${esc(f.iface)} · ${esc(f.link)}</td><td>${peer(f.ip + ':' + f.port) || peer(f.ip) ? '<span class="dim">已加入</span>' : `<button class="sm primary" data-add="${esc(f.ip)}:${f.port}" data-name="${esc(f.hostname)}">加入</button>`}</td></tr>`).join('') || '<tr><td class="dim">沒有找到。請確認對方已執行 serve、線已接好且兩邊在同一網段。</td></tr>'}</tbody></table>`}</div>`;
+  $('#nref').onclick = () => loadNet(); $('#ndisc').onclick = () => loadNet(true);
+  m.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const a = b.dataset.add; S.peers.push({addr: a, name: b.dataset.name, link: ''}); savePeers(); renderSide(); refreshPeer(a); renderMain(); });
+}
+
+// ---------------------------------------------------------------- jobs
+async function startJob(kind, body, onDone, returnId) {
+  try {
+    const r = await api(kind, body);
+    S.drawer = true; S.prevDone[r.id] = false; if (onDone) S.onDone[r.id] = onDone;
+    pollJobs(); return r.id;
+  } catch (e) { uiAlert(e.message); return null; }
+}
+S.onDone = {}; S.prevDone = {};
+
+async function pollOne(id, outId, resId) {
+  if (!id) return;
+  try {
+    const j = await api('job/' + id);
+    const o = outId && $('#' + outId); if (o) { o.style.display = 'block'; const stick = o.scrollTop + o.clientHeight >= o.scrollHeight - 20; o.textContent = j.log || (j.done ? '' : '執行中…'); if (stick) o.scrollTop = o.scrollHeight; }
+    const rEl = resId && $('#' + resId); if (rEl && j.result) drawBench(rEl, j.result, resId === 'mresult' ? ['寫入遠端記憶體', '讀取遠端記憶體'] : ['上傳 →', '← 下載']);
+    if (!j.done) setTimeout(() => (outId ? $('#' + outId) : rEl) && pollOne(id, outId, resId), 500);
+    else if (resId === 'mresult') loadMem();
+  } catch (e) {}
+}
+
+async function pollJobs() {
+  try { S.jobs = await api('jobs'); } catch (e) { return; }
+  for (const j of S.jobs) {
+    if (j.done && S.prevDone[j.id] === false && S.onDone[j.id]) { try { S.onDone[j.id](); } catch (e) {} delete S.onDone[j.id]; }
+    S.prevDone[j.id] = j.done;
+  }
+  for (const id of Object.keys(S.jobOpen)) if (S.jobOpen[id]) { try { S.jobLogs[id] = (await api('job/' + id)).log; } catch (e) {} }
+  renderJobs();
+}
+function renderJobs() {
+  const run = S.jobs.filter(j => !j.done).length;
+  $('#jobhd').innerHTML = `<span>${S.drawer ? '▾' : '▸'} 工作</span><span class="dim" style="font-weight:400">${S.jobs.length ? `${run} 個執行中，共 ${S.jobs.length} 個` : '尚無工作'}</span><span class="spacer"></span>${S.jobs.some(j => j.done) ? '<button class="sm" id="jclr">清除已完成</button>' : ''}`;
+  $('#jobhd').onclick = e => { if (e.target.id === 'jclr') { api('jobs/clear', {}).then(pollJobs); return; } S.drawer = !S.drawer; renderJobs(); };
+  const bd = $('#jobbd'); bd.style.display = S.drawer ? 'block' : 'none';
+  if (!S.drawer) return;
+  const keep = bd.scrollTop;
+  bd.innerHTML = S.jobs.map(j => {
+    const pct = j.bytes_total ? Math.min(100, j.bytes_done * 100 / j.bytes_total) : null;
+    const st = !j.done ? '<span class="st run">執行中</span>' : j.ok ? '<span class="st ok">完成</span>' : '<span class="st fail">失敗／取消</span>';
+    return `<div class="job"><div class="row-flex">${st}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.title)}</span><span class="dim">${j.bytes_total ? `${fmtBytes(j.bytes_done)} / ${fmtBytes(j.bytes_total)}` : ''}　${j.elapsed.toFixed(0)}s</span><button class="sm" data-log="${j.id}">${S.jobOpen[j.id] ? '收合記錄' : '記錄'}</button>${j.done ? '' : `<button class="sm danger" data-cancel="${j.id}">取消</button>`}</div>${pct !== null && !j.done ? `<div class="bar-p"><i style="width:${pct}%"></i></div>` : ''}${S.jobOpen[j.id] ? `<pre class="out" style="min-height:0;max-height:180px">${esc(S.jobLogs[j.id] || '')}</pre>` : ''}</div>`;
+  }).join('') || '<div class="dim" style="padding:6px 0">傳檔、同步、執行指令的進度會顯示在這裡。</div>';
+  bd.scrollTop = keep;
+  bd.querySelectorAll('[data-log]').forEach(b => b.onclick = async () => { const id = b.dataset.log; S.jobOpen[id] = !S.jobOpen[id]; if (S.jobOpen[id]) { try { S.jobLogs[id] = (await api('job/' + id)).log; } catch (e) {} } renderJobs(); });
+  bd.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => api('job/' + b.dataset.cancel + '/cancel', {}).then(pollJobs));
+}
+
+// ---------------------------------------------------------------- boot
+(async function init() {
+  renderNav(); renderJobs();
+  try { const st = await api('status'); S.keySet = st.key_set; S.keySaved = st.key_saved; S.self = st; S.local.path = ''; } catch (e) {}
+  await loadServe();
+  try { S.peers = (await api('peers')).map(p => ({addr: p.addr, name: p.name || '', link: p.link || ''})); } catch (e) {}
+  renderHeader(); renderSide(); renderMain();
+  if (!S.keySet) openKey(); else S.peers.forEach(p => refreshPeer(p.addr));
+  if (S.peers.length && !S.sel) selectPeer(S.peers[0].addr);
+  setInterval(pollJobs, 900);
+})();
+</script>
+</body>
+</html>
